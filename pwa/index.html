@@ -753,6 +753,94 @@
       font-weight: 600;
       cursor: pointer;
     }
+
+    /* iOS Add to Home Screen Prompt */
+    #ios-install-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 75;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 16px 16px calc(var(--safe-bottom) + 16px);
+    }
+
+    #ios-install-backdrop.open {
+      display: flex;
+    }
+
+    .ios-install-card {
+      background: #fff;
+      width: 100%;
+      max-width: 420px;
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.28);
+      border-top: 3px solid var(--blue);
+    }
+
+    .ios-ready-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #DCFCE7;
+      color: #166534;
+      border: 1px solid #86EFAC;
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .ios-install-card h2 {
+      margin: 0 0 8px;
+      font-size: 17px;
+      color: var(--navy);
+    }
+
+    .ios-install-steps {
+      margin: 0 0 14px;
+      padding-left: 18px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #334155;
+    }
+
+    .ios-install-steps li {
+      margin-bottom: 6px;
+    }
+
+    .ios-share-inline {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      vertical-align: middle;
+      background: #EFF6FF;
+      border: 1px solid #BFDBFE;
+      color: #1D4ED8;
+      border-radius: 5px;
+      padding: 1px 5px;
+      margin: 0 2px;
+    }
+
+    .ios-install-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+    }
+
+    .ios-btn-secondary {
+      border: 1px solid #CBD5E1;
+      background: #fff;
+      color: #475569;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -806,6 +894,35 @@
       <div class="help-scroll" id="help-scroll"></div>
       <div class="help-footer">
         <button id="help-close" class="help-close-btn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="ios-install-backdrop">
+    <div class="ios-install-card" role="dialog" aria-modal="true" aria-labelledby="ios-install-title">
+      <div class="ios-ready-pill">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
+        </svg>
+        <span id="ios-ready-label">Offline Cache Ready</span>
+      </div>
+      <h2 id="ios-install-title">Add McMurdo Map to Your iPhone</h2>
+      <ol class="ios-install-steps">
+        <li>
+          Tap the <strong>Share</strong> icon
+          <span class="ios-share-inline" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M16 5l-1.42 1.42-1.59-1.59V16h-1.98V4.83L9.42 6.42 8 5l4-4 4 4zm4 5v11c0 1.1-.9 2-2 2H6c-1.11 0-2-.9-2-2V10c0-1.11.89-2 2-2h3v2H6v11h12V10h-3V8h3c1.1 0 2 .89 2 2z"/>
+            </svg>
+          </span>
+          in Safari's toolbar <span style="color:#64748B">(if opened inside another app, open in Safari first)</span>.
+        </li>
+        <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
+        <li>Tap <strong>Add</strong> — the map and all 103 photos are now saved for full offline use.</li>
+      </ol>
+      <div class="ios-install-actions">
+        <button id="ios-install-never" class="ios-btn-secondary">Don't show again</button>
+        <button id="ios-install-ok" class="help-close-btn">Got it</button>
       </div>
     </div>
   </div>
@@ -1359,9 +1476,43 @@
         if (e.target === helpBackdrop) helpBackdrop.classList.remove('open');
       });
 
+      const iosInstallBackdrop = document.getElementById('ios-install-backdrop');
+      const iosReadyLabel = document.getElementById('ios-ready-label');
+      let iosPromptShown = false;
+
+      document.getElementById('ios-install-ok').addEventListener('click', () => {
+        iosInstallBackdrop.classList.remove('open');
+      });
+      document.getElementById('ios-install-never').addEventListener('click', () => {
+        iosInstallBackdrop.classList.remove('open');
+        try { localStorage.setItem('mcm_ios_install_prompt_dismissed', '1'); } catch (_) {}
+      });
+      iosInstallBackdrop.addEventListener('click', (e) => {
+        if (e.target === iosInstallBackdrop) iosInstallBackdrop.classList.remove('open');
+      });
+
+      function maybeShowIOSInstallPrompt(cachedCount, totalCount) {
+        if (iosPromptShown) return;
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
+          || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        const isStandalone = window.navigator.standalone === true
+          || window.matchMedia('(display-mode: standalone)').matches;
+        let dismissed = false;
+        try { dismissed = localStorage.getItem('mcm_ios_install_prompt_dismissed') === '1'; } catch (_) {}
+        if (!isIOS || isStandalone || dismissed) return;
+
+        iosPromptShown = true;
+        statusToast.style.display = 'none';
+        if (iosReadyLabel && cachedCount && totalCount) {
+          iosReadyLabel.textContent = `Offline Cache Ready (${cachedCount}/${totalCount} files)`;
+        }
+        iosInstallBackdrop.classList.add('open');
+      }
+
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
           if (photoViewer.classList.contains('open')) closePhotoViewer();
+          else if (iosInstallBackdrop.classList.contains('open')) iosInstallBackdrop.classList.remove('open');
           else if (helpBackdrop.classList.contains('open')) helpBackdrop.classList.remove('open');
           else if (detailSheet.classList.contains('open')) closeDetailSheet(true);
         }
@@ -1425,6 +1576,7 @@
             } else {
               swStatusText = `Offline Ready (${msg.done}/${msg.total} files cached)`;
               showToast('Offline Ready! Map & photos cached.', 3500);
+              maybeShowIOSInstallPrompt(msg.done, msg.total);
             }
             const el = document.getElementById('help-sw-status');
             if (el) el.textContent = swStatusText;
@@ -1434,6 +1586,9 @@
               : `Partial cache (${msg.cached}/${msg.total} files cached)`;
             const el = document.getElementById('help-sw-status');
             if (el) el.textContent = swStatusText;
+            if (msg.ready) {
+              maybeShowIOSInstallPrompt(msg.cached, msg.total);
+            }
           }
         });
 
@@ -1446,20 +1601,6 @@
         }).catch(() => {
           swStatusText = 'Offline caching blocked (check HTTPS)';
         });
-
-        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
-          || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-        const isStandalone = window.navigator.standalone === true
-          || window.matchMedia('(display-mode: standalone)').matches;
-        let dismissed = false;
-        try { dismissed = localStorage.getItem('mcm_install_tip_dismissed') === '1'; } catch (_) {}
-        if (isIOS && !isStandalone && !dismissed) {
-          setTimeout(() => {
-            if (!statusToastText.textContent.includes('Caching')) {
-              showToast('Tip: Tap Share → "Add to Home Screen" for offline use');
-            }
-          }, 4200);
-        }
       }
 
       loadStationData();

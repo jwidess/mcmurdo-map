@@ -76,8 +76,15 @@ def build_pwa(output_dir: str = "_site"):
     with open(os.path.join(out_json_dir, "search_config.json"), "w", encoding="utf-8") as f:
         json.dump(search_config, f, indent=2)
 
-    # 2. Copy Slim assets (HTML, JSON, favicon, building photos — excluding PDFs & unused legacy web files)
-    for rel in ["map_view.html", "sync_metadata.json", "favicon.ico", "assets/json/mcm-map-data.json"]:
+    # 2. Copy Slim assets (HTML, JSON, favicon, compass, building photos — excluding PDFs & unused legacy web files)
+    for rel in [
+        "map_view.html",
+        "sync_metadata.json",
+        "favicon.ico",
+        "assets/json/mcm-map-data.json",
+        "assets/img/compass.svg",
+        "assets/img/no-image.png",
+    ]:
         src = os.path.join(assets_root, rel)
         dst = os.path.join(output_dir, rel)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
@@ -129,6 +136,8 @@ def build_pwa(output_dir: str = "_site"):
         "./favicon.ico",
         "./assets/json/mcm-map-data.json",
         "./assets/json/search_config.json",
+        "./assets/img/compass.svg",
+        "./assets/img/no-image.png",
         "./icons/apple-touch-icon.png",
         "./icons/icon-192.png",
         "./icons/icon-512.png",

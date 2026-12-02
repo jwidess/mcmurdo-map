@@ -10,7 +10,7 @@ on:
       - "app/src/main/assets/map_view.html"
       - "app/src/main/assets/sync_metadata.json"
       - "app/src/main/assets/assets/json/**"
-      - "app/src/main/assets/assets/img/buildings/**"
+      - "app/src/main/assets/assets/img/**"
       - "app/src/main/java/com/jwidess/mcmurdomap/BuildingRepository.kt"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
