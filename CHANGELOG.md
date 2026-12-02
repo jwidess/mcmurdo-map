@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.5.1](https://github.com/jwidess/mcmurdo-map/compare/v1.5.0...v1.5.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* Improve station search aliases, ranking, and unmapped indicators ([e47fe6e](https://github.com/jwidess/mcmurdo-map/commit/e47fe6edab1a59097ac8bdb30f7a063bd54a6bc5))
+
+
+### Performance Improvements
+
+* enable R8 shrinking to reduce APK sizes ([a0c8501](https://github.com/jwidess/mcmurdo-map/commit/a0c850111a52bafb7f862e917f8099b77a0639e8))
+
 ## [1.5.0](https://github.com/jwidess/mcmurdo-map/compare/v1.4.1...v1.5.0) (2026-11-12)
 
 
