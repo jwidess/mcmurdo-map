@@ -377,6 +377,7 @@ env/
 downloads/
 extracted_web/
 app/src/main/assets/index.html
+_site/
 
 # Kotlin
 .kotlin/

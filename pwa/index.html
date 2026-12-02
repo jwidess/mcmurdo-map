@@ -1,0 +1,1470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>McMurdo Station Map</title>
+
+  <!-- PWA & iOS Home Screen Meta -->
+  <meta name="theme-color" content="#162E51">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="McMurdo Map">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="icon" href="./favicon.ico">
+
+  <style>
+    :root {
+      --navy: #162E51;
+      --blue: #0085CA;
+      --orange: #E66F0E;
+      --crimson: #D31245;
+      --ink: #171716;
+      --muted: #5D5D52;
+      --border: #E2E8F0;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #daecf6;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+      color: var(--ink);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Fullscreen Interactive SVG Map Frame */
+    #map-frame {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+      background: #daecf6;
+    }
+
+    /* Top Controls Overlay (Portrait vs Landscape mirrors MainActivity.kt) */
+    #top-controls {
+      position: fixed;
+      top: calc(var(--safe-top) + 6px);
+      left: var(--safe-left);
+      right: var(--safe-right);
+      z-index: 20;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .search-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 12px;
+      height: 46px;
+      pointer-events: auto;
+    }
+
+    .search-pill {
+      flex: 1;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.98);
+      border: 1.5px solid rgba(22, 46, 81, 0.25);
+      border-radius: 23px;
+      padding: 0 14px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.14);
+    }
+
+    .search-icon {
+      width: 20px;
+      height: 20px;
+      color: var(--navy);
+      flex-shrink: 0;
+    }
+
+    #search-input {
+      flex: 1;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      margin-left: 8px;
+      font-size: 14px;
+      color: var(--ink);
+      min-width: 0;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    #search-input::placeholder {
+      color: #64748B;
+    }
+
+    .icon-btn-clear {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 4px;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .help-btn {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.98);
+      border: 1.5px solid rgba(22, 46, 81, 0.25);
+      color: var(--navy);
+      font-size: 20px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.14);
+      flex-shrink: 0;
+      padding: 0;
+    }
+
+    .help-btn:active {
+      transform: scale(0.94);
+      background: #F1F5F9;
+    }
+
+    /* Search Dropdown */
+    #search-dropdown {
+      display: none;
+      margin: 4px 12px 0;
+      max-height: 260px;
+      overflow-y: auto;
+      background: rgba(255, 255, 255, 0.98);
+      border: 1.5px solid rgba(22, 46, 81, 0.20);
+      border-radius: 14px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
+      pointer-events: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .result-row {
+      display: flex;
+      align-items: center;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      gap: 10px;
+    }
+
+    .result-row:last-child {
+      border-bottom: 0;
+    }
+
+    .result-row:active {
+      background: #F1F5F9;
+    }
+
+    .id-badge {
+      background: var(--navy);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+
+    .result-thumb {
+      width: 36px;
+      height: 36px;
+      border-radius: 6px;
+      border: 1px solid #8A8980;
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+
+    .result-text {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .result-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .result-desc {
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 1px;
+    }
+
+    .not-on-map-pill {
+      background: #FEF3C7;
+      color: #92400E;
+      border: 1px solid #F59E0B;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 6px;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    /* Category Filter Chips */
+    #chips-container {
+      display: flex;
+      flex-direction: row;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 8px 12px 4px;
+      pointer-events: auto;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    #chips-container::-webkit-scrollbar {
+      display: none;
+    }
+
+    .cat-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.96);
+      border: 1.5px solid rgba(22, 46, 81, 0.16);
+      color: var(--navy);
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+      flex-shrink: 0;
+    }
+
+    .cat-chip.active {
+      background: var(--orange);
+      border-color: var(--orange);
+      color: #fff;
+    }
+
+    .cat-chip svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+
+    /* Landscape Side Rail Mode */
+    @media (orientation: landscape) {
+      #top-controls {
+        right: auto;
+        bottom: calc(var(--safe-bottom) + 12px);
+        left: calc(var(--safe-left) + 12px);
+        width: 360px;
+        max-width: calc(100vw - var(--safe-left) - 24px);
+      }
+
+      .search-row {
+        padding: 0;
+        height: 40px;
+      }
+
+      .help-btn {
+        width: 40px;
+        height: 40px;
+        font-size: 18px;
+      }
+
+      #search-dropdown {
+        margin: 4px 0 0;
+        max-height: 180px;
+      }
+
+      #chips-container {
+        flex-direction: column;
+        align-items: flex-start;
+        overflow-x: visible;
+        overflow-y: auto;
+        padding: 6px 0 0;
+        gap: 6px;
+        width: 155px;
+        max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 64px);
+      }
+
+      .cat-chip {
+        width: 100%;
+        height: 30px;
+        padding: 0 10px;
+        font-size: 11px;
+        justify-content: flex-start;
+      }
+    }
+
+    /* iOS Safari Install / Offline Cache Pill */
+    #status-toast {
+      position: fixed;
+      bottom: calc(var(--safe-bottom) + 14px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      background: rgba(22, 46, 81, 0.94);
+      color: #fff;
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 7px 12px;
+      border-radius: 20px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+      display: none;
+      align-items: center;
+      gap: 8px;
+      max-width: calc(100vw - 140px);
+      text-align: center;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    #status-toast button {
+      border: 0;
+      background: rgba(255, 255, 255, 0.18);
+      color: #fff;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      font-size: 13px;
+      line-height: 1;
+      cursor: pointer;
+      flex-shrink: 0;
+      padding: 0;
+    }
+
+    /* Bottom Sheet Modal */
+    #sheet-scrim {
+      position: fixed;
+      inset: 0;
+      background: rgba(22, 46, 81, 0.30);
+      z-index: 40;
+      display: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    #sheet-scrim.open {
+      display: block;
+      opacity: 1;
+    }
+
+    #detail-sheet {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      max-height: 60dvh;
+      background: #fff;
+      border-radius: 16px 16px 0 0;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      transform: translateY(105%);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 -6px 28px rgba(15, 23, 42, 0.22);
+      padding-bottom: var(--safe-bottom);
+    }
+
+    #detail-sheet.open {
+      transform: translateY(0);
+    }
+
+    .sheet-orange-bar {
+      height: 3px;
+      width: 100%;
+      background: var(--orange);
+      border-radius: 16px 16px 0 0;
+      flex-shrink: 0;
+    }
+
+    .sheet-handle-wrap {
+      display: flex;
+      justify-content: center;
+      padding: 10px 0 6px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .sheet-handle {
+      width: 36px;
+      height: 4px;
+      border-radius: 2px;
+      background: #CBD5E1;
+    }
+
+    #sheet-body {
+      overflow-y: auto;
+      padding: 4px 16px 24px;
+      -webkit-overflow-scrolling: touch;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .photo-box {
+      position: relative;
+      width: 100%;
+      height: 200px;
+      border-radius: 8px;
+      border: 1px solid #8A8980;
+      overflow: hidden;
+      margin-bottom: 14px;
+      cursor: pointer;
+      background: #E2E8F0;
+    }
+
+    .photo-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .photo-expand-btn {
+      position: absolute;
+      right: 8px;
+      bottom: 8px;
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.65);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .detail-title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .detail-id-badge {
+      background: var(--navy);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+
+    .detail-name {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--ink);
+      margin: 0;
+      flex: 1;
+    }
+
+    .detail-banner {
+      margin-top: 10px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .banner-warning {
+      background: #FFFBEB;
+      border: 1px solid #FDE68A;
+      color: #92400E;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 500;
+    }
+
+    .banner-aed {
+      background: #FEF2F2;
+      border: 1px solid #FECACA;
+      color: #7F1D1D;
+    }
+
+    .banner-aed-title {
+      color: #991B1B;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .banner-muster {
+      background: #F0F9FF;
+      border: 1px solid #BAE6FD;
+      color: #0C4A6E;
+    }
+
+    .banner-muster-title {
+      color: #0369A1;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .meta-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .meta-chip {
+      background: #F1F5F9;
+      border: 1px solid #CBD5E1;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--navy);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .desc-heading {
+      margin: 14px 0 6px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--navy);
+    }
+
+    .desc-body {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.45;
+      color: #334155;
+    }
+
+    .pdf-disabled-btn {
+      margin-top: 16px;
+      width: 100%;
+      min-height: 48px;
+      border-radius: 8px;
+      border: 1px solid #CBD5E1;
+      background: #E2E8F0;
+      color: #64748B;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      text-align: center;
+      cursor: not-allowed;
+    }
+
+    .pdf-disabled-sub {
+      display: block;
+      font-size: 11px;
+      font-weight: 400;
+      margin-top: 2px;
+    }
+
+    /* Fullscreen Photo Viewer */
+    #photo-viewer {
+      position: fixed;
+      inset: 0;
+      background: #000;
+      z-index: 80;
+      display: none;
+      touch-action: none;
+      overflow: hidden;
+    }
+
+    #photo-viewer.open {
+      display: block;
+    }
+
+    #photo-viewer-img {
+      position: absolute;
+      inset: 0;
+      margin: auto;
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      transform-origin: center center;
+      will-change: transform;
+    }
+
+    #photo-viewer-close {
+      position: fixed;
+      top: calc(var(--safe-top) + 14px);
+      right: calc(var(--safe-right) + 14px);
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 0;
+      background: rgba(0, 0, 0, 0.55);
+      color: #fff;
+      font-size: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 82;
+    }
+
+    /* Help Modal */
+    #help-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.50);
+      z-index: 70;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    #help-backdrop.open {
+      display: flex;
+    }
+
+    .help-card {
+      background: #fff;
+      width: 100%;
+      max-width: 440px;
+      max-height: 85dvh;
+      border-radius: 18px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.25);
+    }
+
+    .help-header {
+      padding: 16px 20px 10px;
+      text-align: center;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .help-header img {
+      width: 46px;
+      height: 46px;
+      display: block;
+      margin: 0 auto 8px;
+    }
+
+    .help-header h2 {
+      margin: 0;
+      font-size: 18px;
+      color: var(--navy);
+    }
+
+    .help-scroll {
+      overflow-y: auto;
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      -webkit-overflow-scrolling: touch;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .help-box {
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.45;
+      color: #334155;
+    }
+
+    .help-box h3 {
+      margin: 0 0 4px;
+      font-size: 12px;
+      color: var(--navy);
+    }
+
+    .help-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .help-btn-outline {
+      width: 100%;
+      margin-top: 6px;
+      padding: 7px 10px;
+      border-radius: 6px;
+      border: 1px solid #0085CA;
+      background: #fff;
+      color: #0085CA;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .help-footer {
+      padding: 10px 18px 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .help-close-btn {
+      border: 0;
+      background: var(--navy);
+      color: #fff;
+      border-radius: 8px;
+      padding: 8px 18px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <iframe id="map-frame" src="./map_view.html" title="McMurdo Station Map"></iframe>
+
+  <div id="top-controls">
+    <div class="search-row">
+      <div class="search-pill">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+        </svg>
+        <input id="search-input" type="search" placeholder="Search buildings, AEDs, DJ, BFC..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+        <button id="search-clear" class="icon-btn-clear" title="Clear search" aria-label="Clear search">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+          </svg>
+        </button>
+      </div>
+      <button id="help-btn" class="help-btn" title="About & Offline Info" aria-label="About & Offline Info">?</button>
+    </div>
+
+    <div id="search-dropdown"></div>
+    <div id="chips-container"></div>
+  </div>
+
+  <div id="status-toast">
+    <span id="status-toast-text"></span>
+    <button id="status-toast-close" aria-label="Dismiss">&times;</button>
+  </div>
+
+  <div id="sheet-scrim"></div>
+  <section id="detail-sheet" aria-live="polite">
+    <div class="sheet-orange-bar"></div>
+    <div class="sheet-handle-wrap" id="sheet-close-handle" title="Close details">
+      <div class="sheet-handle"></div>
+    </div>
+    <div id="sheet-body"></div>
+  </section>
+
+  <div id="photo-viewer">
+    <button id="photo-viewer-close" aria-label="Close photo">&times;</button>
+    <img id="photo-viewer-img" alt="Building photo">
+  </div>
+
+  <div id="help-backdrop">
+    <div class="help-card" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <div class="help-header">
+        <img src="./icons/usap_logo.png" alt="USAP Insignia">
+        <h2 id="help-title">McMurdo Station Map</h2>
+      </div>
+      <div class="help-scroll" id="help-scroll"></div>
+      <div class="help-footer">
+        <button id="help-close" class="help-close-btn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      const CATEGORIES = [
+        { key: 'aed', label: 'AEDs', color: '#D31245', icon: '<path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>' },
+        { key: 'dining', label: 'Food & Drink', color: '#E66F0E', icon: '<path d="M11 9H9V2H7v7H5V2H3v7c0 2.12 1.66 3.84 3.75 3.97V22h2.5v-9.03C11.34 12.84 13 11.12 13 9V2h-2v7zm5-3v8h2.5v8H21V2c-2.76 0-5 2.24-5 4z"/>' },
+        { key: 'dorms', label: 'Dorms', color: '#8168B3', icon: '<path d="M7 13c1.66 0 3-1.34 3-3S8.66 7 7 7s-3 1.34-3 3 1.34 3 3 3zm12-6h-8v7H3V5H1v15h2v-3h18v3h2v-9c0-2.21-1.79-4-4-4z"/>' },
+        { key: 'science', label: 'Science & Labs', color: '#0085CA', icon: '<path d="M19.8 18.4L14 10.67V6.5l1.35-1.69c.26-.33.03-.81-.39-.81H9.04c-.42 0-.65.48-.39.81L10 6.5v4.17L4.2 18.4c-.49.66-.02 1.6.8 1.6h14c.82 0 1.29-.94.8-1.6z"/>' },
+        { key: 'medical', label: 'Medical / Clinic', color: '#D31245', icon: '<path d="M19 3H5c-1.1 0-1.99.9-1.99 2L3 19c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-1 11h-4v4h-4v-4H6v-4h4V6h4v4h4v4z"/>' },
+        { key: 'fitness', label: 'Gym & Fitness', color: '#162E51', icon: '<path d="M20.57 14.86L22 13.43 20.57 12 17 15.57 8.43 7 12 3.43 10.57 2 9.14 3.43 7.71 2 5.57 4.14 4.14 2.71 2.71 4.14l1.43 1.43L2 7.71l1.43 1.43L2 10.57 3.43 12 7 8.43 15.57 17 12 20.57 13.43 22l1.43-1.43L16.29 22l2.14-2.14 1.43 1.43 1.43-1.43-1.43-1.43L22 16.29z"/>' },
+        { key: 'smoking', label: 'Smoking', color: '#F59E0B', icon: '<path d="M2 16h15v3H2v-3zm18.5 0H22v3h-1.5v-3zM18 16h1.5v3H18v-3zm.85-8.27c.62-.61 1-1.45 1-2.38C19.85 3.5 18.35 2 16.5 2v1.5c1.02 0 1.85.83 1.85 1.85S17.52 7.2 16.5 7.2v1.5c2.24 0 4 1.83 4 4.07V15H22v-2.24c0-2.22-1.28-4.14-3.15-5.03zm-2.82 2.47H14.5c-1.02 0-1.85-.98-1.85-2s.83-1.75 1.85-1.75v-1.5c-1.85 0-3.35 1.5-3.35 3.35s1.5 3.35 3.35 3.35h1.53c1.05 0 1.97.74 1.97 2.05V15h1.5v-1.64c0-1.81-1.6-3.16-3.47-3.16z"/>' }
+      ];
+
+      let buildings = [];
+      const buildingsById = new Map();
+      const mapElementIds = new Set();
+      let aliases = {};
+      let categoryBuildings = {};
+      let syncMeta = {
+        last_synced_formatted: 'Offline Packaged',
+        source_url: 'https://www.mcmurdo.usap.gov/map/',
+        total_photos: 0,
+        total_documents: 0
+      };
+      let activeCategory = null;
+      let swStatusText = 'Checking offline cache...';
+      let mapReady = false;
+
+      const mapFrame = document.getElementById('map-frame');
+      const searchInput = document.getElementById('search-input');
+      const searchClear = document.getElementById('search-clear');
+      const searchDropdown = document.getElementById('search-dropdown');
+      const chipsContainer = document.getElementById('chips-container');
+      const sheetScrim = document.getElementById('sheet-scrim');
+      const detailSheet = document.getElementById('detail-sheet');
+      const sheetBody = document.getElementById('sheet-body');
+      const photoViewer = document.getElementById('photo-viewer');
+      const photoViewerImg = document.getElementById('photo-viewer-img');
+      const helpBackdrop = document.getElementById('help-backdrop');
+      const helpScroll = document.getElementById('help-scroll');
+      const statusToast = document.getElementById('status-toast');
+      const statusToastText = document.getElementById('status-toast-text');
+
+      function normalizeText(text) {
+        return String(text || '')
+          .toLowerCase()
+          .replace(/['\u2019]/g, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+
+      function cleanDescription(raw) {
+        if (!raw || !String(raw).trim()) return null;
+        const stripped = String(raw)
+          .replace(/<[^>]*>/g, '')
+          .replace(/&nbsp;/gi, ' ')
+          .replace(/&amp;/gi, '&')
+          .replace(/&lt;/gi, '<')
+          .replace(/&gt;/gi, '>')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (stripped.toLowerCase().includes('no description is available for this building or structure')) {
+          return 'No official description available for this facility.';
+        }
+        return stripped || null;
+      }
+
+      function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, ch => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[ch]));
+      }
+
+      function escapeRegex(str) {
+        return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      }
+
+      function containsWholePhrase(haystack, phrase) {
+        return new RegExp(`(^|\\W)${escapeRegex(phrase)}(\\W|$)`).test(haystack);
+      }
+
+      function getById(id) {
+        const q = String(id || '').trim().toUpperCase();
+        return buildingsById.get(q)
+          || buildingsById.get(q.startsWith('B') ? q.slice(1) : `B${q}`)
+          || buildings.find(b => b.id.toUpperCase() === q)
+          || null;
+      }
+
+      function isOnMap(bldg) {
+        return mapElementIds.size === 0 || mapElementIds.has(bldg.id.toUpperCase());
+      }
+
+      function photoSrc(bldg) {
+        const file = (bldg.photo || '').trim();
+        if (!file || file === 'no-image.png') return null;
+        return file.includes('/') ? `./${file}` : `./assets/img/buildings/${file}`;
+      }
+
+      function computeAliasScores(q, tokens) {
+        const scores = new Map();
+        const matchedTokensByBuilding = new Map();
+
+        for (const [aliasKey, idList] of Object.entries(aliases)) {
+          let baseScore = 0;
+          if (aliasKey === q) baseScore = 880;
+          else if (containsWholePhrase(q, aliasKey)) baseScore = 740;
+          else if (aliasKey.startsWith(q)) baseScore = 480;
+          else if (aliasKey.split(' ').some(w => w.startsWith(q))) baseScore = 450;
+
+          if (baseScore > 0) {
+            idList.forEach((rawId, idx) => {
+              const bldg = getById(rawId);
+              if (!bldg) return;
+              const key = bldg.id.toUpperCase();
+              scores.set(key, Math.max(scores.get(key) || 0, baseScore - idx));
+            });
+          }
+
+          if (tokens.length > 1) {
+            tokens.forEach(token => {
+              if (aliasKey === token) {
+                idList.forEach((rawId, idx) => {
+                  const bldg = getById(rawId);
+                  if (!bldg) return;
+                  const key = bldg.id.toUpperCase();
+                  if (!matchedTokensByBuilding.has(key)) matchedTokensByBuilding.set(key, new Set());
+                  const seen = matchedTokensByBuilding.get(key);
+                  seen.add(token);
+                  const multiScore = 700 + seen.size * 90 - idx;
+                  scores.set(key, Math.max(scores.get(key) || 0, multiScore));
+                });
+              }
+            });
+          }
+        }
+        return { scores, matchedTokensByBuilding };
+      }
+
+      function searchBuildings(query) {
+        const q = normalizeText(query);
+        if (!q) return [];
+
+        const tokens = q.split(' ').filter(Boolean);
+        const exactIdBuilding = getById(q);
+        const qNumeric = /^\d+$/.test(q) ? parseInt(q, 10) : null;
+        const { scores: aliasScores, matchedTokensByBuilding } = computeAliasScores(q, tokens);
+
+        const scored = [];
+        for (const bldg of buildings) {
+          const idLower = bldg.id.toLowerCase();
+          const shortId = (idLower.length > 1 && idLower[0] === 'b' && /\d/.test(idLower[1]))
+            ? idLower.slice(1)
+            : idLower;
+          const shortNum = /^\d+$/.test(shortId) ? parseInt(shortId, 10) : null;
+          const nameNorm = normalizeText(bldg.displayName);
+          const nameWords = nameNorm.split(/[^a-z0-9]+/).filter(Boolean);
+          const descNorm = bldg.description ? normalizeText(bldg.description) : '';
+          const key = bldg.id.toUpperCase();
+
+          let best = aliasScores.get(key) || 0;
+          if (exactIdBuilding && exactIdBuilding.id === bldg.id) best = Math.max(best, 1000);
+          else if (qNumeric !== null && shortNum === qNumeric) best = Math.max(best, 980);
+          else if (nameNorm === q) best = Math.max(best, 950);
+          else if (nameNorm.startsWith(q)) best = Math.max(best, 910);
+          else if (nameWords.some(w => w === q)) best = Math.max(best, 850);
+          else if (nameWords.some(w => w.startsWith(q))) best = Math.max(best, 800);
+          else if (idLower.startsWith(q) || shortId.startsWith(q)) best = Math.max(best, 760);
+          else if (nameNorm.includes(q)) best = Math.max(best, 620);
+          else if (idLower.includes(q)) best = Math.max(best, 440);
+
+          if (descNorm && descNorm.includes(q)) {
+            best = Math.max(best, containsWholePhrase(descNorm, q) ? 350 : 250);
+          }
+
+          if (bldg.musterPoints.some(m => normalizeText(m).includes(q)) ||
+              bldg.aeds.some(a => normalizeText(a).includes(q))) {
+            best = Math.max(best, 200);
+          }
+
+          if (tokens.length > 1) {
+            const aliasToks = matchedTokensByBuilding.get(key) || new Set();
+            const allMatch = tokens.every(t =>
+              aliasToks.has(t) || idLower.includes(t) || nameNorm.includes(t) || descNorm.includes(t)
+            );
+            if (allMatch) {
+              const primaryHits = tokens.filter(t =>
+                aliasToks.has(t) || nameNorm.includes(t) || idLower.includes(t)
+              ).length;
+              best = Math.max(best, 560 + primaryHits * 40);
+            }
+          }
+
+          if (best > 0) {
+            scored.push({ bldg, best, onMap: isOnMap(bldg) });
+          }
+        }
+
+        scored.sort((a, b) => {
+          const sa = a.best + (a.onMap ? 5 : 0);
+          const sb = b.best + (b.onMap ? 5 : 0);
+          if (sb !== sa) return sb - sa;
+          if (a.onMap !== b.onMap) return b.onMap ? 1 : -1;
+          return a.bldg.displayName.length - b.bldg.displayName.length;
+        });
+
+        return scored.slice(0, 15).map(item => item.bldg);
+      }
+
+      function renderSearchResults() {
+        const query = searchInput.value;
+        searchClear.style.display = query ? 'flex' : 'none';
+        const results = searchBuildings(query);
+
+        if (!query.trim() || results.length === 0) {
+          searchDropdown.style.display = 'none';
+          searchDropdown.innerHTML = '';
+          return;
+        }
+
+        searchDropdown.innerHTML = results.map(bldg => {
+          const thumb = photoSrc(bldg);
+          const onMap = isOnMap(bldg);
+          return `
+            <div class="result-row" data-id="${escapeHtml(bldg.id)}">
+              <span class="id-badge">${escapeHtml(bldg.id)}</span>
+              ${thumb ? `<img class="result-thumb" src="${escapeHtml(thumb)}" alt="" loading="lazy">` : ''}
+              <div class="result-text">
+                <div class="result-title">${escapeHtml(bldg.displayName)}</div>
+                ${bldg.description ? `<div class="result-desc">${escapeHtml(bldg.description)}</div>` : ''}
+              </div>
+              ${!onMap ? '<span class="not-on-map-pill">Not on map</span>' : ''}
+              ${bldg.aeds.length ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="#D31245" style="flex-shrink:0"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>' : ''}
+            </div>
+          `;
+        }).join('');
+
+        searchDropdown.style.display = 'block';
+        searchDropdown.querySelectorAll('.result-row').forEach(row => {
+          row.addEventListener('click', () => {
+            const bldg = getById(row.dataset.id);
+            if (!bldg) return;
+            searchInput.value = '';
+            searchInput.blur();
+            renderSearchResults();
+            openDetailSheet(bldg);
+            const cw = mapFrame.contentWindow;
+            if (cw && cw.zoomToBuilding) cw.zoomToBuilding(bldg.id);
+          });
+        });
+      }
+
+      function renderChips() {
+        chipsContainer.innerHTML = CATEGORIES.map(cat => {
+          const isActive = activeCategory === cat.key;
+          return `
+            <button class="cat-chip ${isActive ? 'active' : ''}" data-key="${cat.key}">
+              <svg viewBox="0 0 24 24" fill="${isActive ? '#FFFFFF' : cat.color}">${cat.icon}</svg>
+              <span>${cat.label}</span>
+            </button>
+          `;
+        }).join('');
+
+        chipsContainer.querySelectorAll('.cat-chip').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const key = btn.dataset.key;
+            activeCategory = activeCategory === key ? null : key;
+            renderChips();
+
+            const cw = mapFrame.contentWindow;
+            if (!cw) return;
+            if (!activeCategory) {
+              if (cw.clearCategoryHighlights) cw.clearCategoryHighlights();
+            } else {
+              const ids = activeCategory === 'aed'
+                ? buildings.filter(b => b.aeds.length > 0).map(b => b.id)
+                : (categoryBuildings[activeCategory] || []);
+              if (cw.highlightCategory) cw.highlightCategory(activeCategory, ids);
+            }
+          });
+        });
+      }
+
+      function openDetailSheet(bldg) {
+        const imgPath = photoSrc(bldg);
+        const onMap = isOnMap(bldg);
+
+        sheetBody.innerHTML = `
+          ${imgPath ? `
+            <div class="photo-box" id="detail-photo-box">
+              <img src="${escapeHtml(imgPath)}" alt="${escapeHtml(bldg.displayName)}">
+              <div class="photo-expand-btn" title="View full image">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="#fff">
+                  <path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/>
+                </svg>
+              </div>
+            </div>
+          ` : ''}
+
+          <div class="detail-title-row">
+            <span class="detail-id-badge">${escapeHtml(bldg.id)}</span>
+            <h2 class="detail-name">${escapeHtml(bldg.displayName)}</h2>
+          </div>
+
+          ${!onMap ? `
+            <div class="detail-banner banner-warning">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="#D97706" style="flex-shrink:0">
+                <path d="M12 2C8.13 2 5 5.13 5 9c0 1.74.5 3.37 1.41 4.84.95 1.54 2.2 2.86 3.16 4.4.47.75.81 1.45 1.17 2.26.26.55.47 1.5 1.26 1.5s1-.95 1.25-1.5c.37-.81.7-1.51 1.17-2.26.96-1.53 2.21-2.85 3.16-4.4C18.5 12.37 19 10.74 19 9c0-3.87-3.13-7-7-7zM3.27 2L2 3.27l4.22 4.22C5.45 8.58 5 9.83 5 11.2c0 3.74 4.17 7.82 6.08 9.69.51.5 1.33.5 1.84 0l2.14-2.1 5.67 5.67L22 23.19 3.27 2z"/>
+              </svg>
+              <span>Not shown on current station map.</span>
+            </div>
+          ` : ''}
+
+          ${(bldg.occupancy || bldg.construction) ? `
+            <div class="meta-badges">
+              ${bldg.occupancy ? `<span class="meta-chip">Max: ${escapeHtml(bldg.occupancy)}</span>` : ''}
+              ${bldg.construction ? `<span class="meta-chip">Built: ${escapeHtml(bldg.construction)}</span>` : ''}
+            </div>
+          ` : ''}
+
+          ${bldg.aeds.length ? `
+            <div class="detail-banner banner-aed">
+              <div class="banner-aed-title">AED Defibrillator On-Site</div>
+              ${bldg.aeds.map(a => `<div>&bull; ${escapeHtml(a)}</div>`).join('')}
+            </div>
+          ` : ''}
+
+          ${bldg.musterPoints.length ? `
+            <div class="detail-banner banner-muster">
+              <div class="banner-muster-title">Emergency Muster Point(s)</div>
+              ${bldg.musterPoints.map(m => `<div>&bull; ${escapeHtml(m)}</div>`).join('')}
+            </div>
+          ` : ''}
+
+          ${bldg.description ? `
+            <div class="desc-heading">Facility Overview</div>
+            <p class="desc-body">${escapeHtml(bldg.description)}</p>
+          ` : ''}
+
+          ${bldg.infoSheet ? `
+            <button class="pdf-disabled-btn" disabled>
+              <div>
+                <span>Building Information Sheet (PDF Unavailable)</span>
+                <span class="pdf-disabled-sub">Slim Web Edition excludes ~18 MB of PDFs for fast offline install</span>
+              </div>
+            </button>
+          ` : ''}
+        `;
+
+        sheetBody.scrollTop = 0;
+        sheetScrim.classList.add('open');
+        detailSheet.classList.add('open');
+
+        const photoBox = document.getElementById('detail-photo-box');
+        if (photoBox && imgPath) {
+          photoBox.addEventListener('click', () => openPhotoViewer(imgPath, bldg.displayName));
+        }
+      }
+
+      function closeDetailSheet(notifyMap = true) {
+        sheetScrim.classList.remove('open');
+        detailSheet.classList.remove('open');
+        if (notifyMap) {
+          const cw = mapFrame.contentWindow;
+          if (cw && cw.deselectBuilding) cw.deselectBuilding(false);
+        }
+      }
+
+      // Fullscreen Photo Viewer with Pinch + Double-tap + Pan
+      let pvScale = 1;
+      let pvX = 0;
+      let pvY = 0;
+      let pvPinchDist = 0;
+      let pvDragStart = null;
+      let pvLastTap = 0;
+
+      function applyPhotoTransform() {
+        photoViewerImg.style.transform = `translate(${pvX}px, ${pvY}px) scale(${pvScale})`;
+      }
+
+      function openPhotoViewer(src, alt) {
+        pvScale = 1;
+        pvX = 0;
+        pvY = 0;
+        applyPhotoTransform();
+        photoViewerImg.src = src;
+        photoViewerImg.alt = alt || '';
+        photoViewer.classList.add('open');
+      }
+
+      function closePhotoViewer() {
+        photoViewer.classList.remove('open');
+      }
+
+      photoViewer.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+          const now = Date.now();
+          if (now - pvLastTap < 280) {
+            pvScale = pvScale > 1.2 ? 1 : 2.5;
+            if (pvScale === 1) { pvX = 0; pvY = 0; }
+            applyPhotoTransform();
+            pvLastTap = 0;
+            return;
+          }
+          pvLastTap = now;
+          pvDragStart = { x: e.touches[0].clientX - pvX, y: e.touches[0].clientY - pvY };
+        } else if (e.touches.length === 2) {
+          pvDragStart = null;
+          pvPinchDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+        }
+      }, { passive: true });
+
+      photoViewer.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 1 && pvDragStart && pvScale > 1.01) {
+          pvX = e.touches[0].clientX - pvDragStart.x;
+          pvY = e.touches[0].clientY - pvDragStart.y;
+          applyPhotoTransform();
+        } else if (e.touches.length === 2 && pvPinchDist > 5) {
+          const d = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          pvScale = Math.max(1, Math.min(5, pvScale * (d / pvPinchDist)));
+          if (pvScale === 1) { pvX = 0; pvY = 0; }
+          pvPinchDist = d;
+          applyPhotoTransform();
+        }
+      }, { passive: true });
+
+      document.getElementById('photo-viewer-close').addEventListener('click', closePhotoViewer);
+
+      function renderHelpModal() {
+        helpScroll.innerHTML = `
+          <div class="help-box">
+            <div class="help-row">
+              <span>Edition:</span>
+              <strong style="color:#0085CA">Slim (Web / iPhone PWA)</strong>
+            </div>
+            <div class="help-row">
+              <span>Offline Cache:</span>
+              <strong id="help-sw-status" style="color:#162E51">${escapeHtml(swStatusText)}</strong>
+            </div>
+            <button id="btn-refresh-cache" class="help-btn-outline">Verify / Refresh Offline Cache</button>
+          </div>
+
+          <div class="help-box">
+            <h3>iPhone Offline Install ("Add to Home Screen")</h3>
+            Open this page in Safari on iPhone, tap the <strong>Share</strong> button, and choose <strong>Add to Home Screen</strong>. Wait until Offline Cache reaches 100% before going offline.
+          </div>
+
+          <div class="help-box">
+            <h3>Data Snapshot (${escapeHtml(syncMeta.last_synced_formatted || 'Offline')})</h3>
+            Interactive offline vector map with ${buildings.length} cataloged structures and ${syncMeta.total_photos || 103} building photos (~5.2 MB total, PDFs omitted).
+          </div>
+
+          <div class="help-box">
+            <h3>Features &amp; Search Tips</h3>
+            &bull; Pinch to zoom or drag to pan; double-tap any area to zoom.<br>
+            &bull; Tap any building or tank to view photos, AED locations, muster points, and details.<br>
+            &bull; Search by number (<code>155</code>), name (<code>Crary</code>, <code>Gallaghers</code>), or station shorthand (<code>DJ</code>, <code>BFC</code>, <code>Gerbil</code>, <code>Galley</code>, <code>WWTP</code>, <code>EHS</code>, <code>FTO</code>, <code>NZ</code>).
+          </div>
+
+          <div class="help-box">
+            <h3>Source &amp; Links</h3>
+            Data source: <a href="${escapeHtml(syncMeta.source_url)}" target="_blank" rel="noopener">USAP McMurdo Station Map</a><br>
+            Project &amp; Android APKs: <a href="https://github.com/jwidess/mcmurdo-map" target="_blank" rel="noopener">github.com/jwidess/mcmurdo-map</a>
+          </div>
+
+          <div class="help-box">
+            <h3>Disclaimer</h3>
+            This is an independent open-source project and is not affiliated with, endorsed by, or officially associated with the United States Antarctic Program (USAP) or the National Science Foundation (NSF).
+          </div>
+        `;
+
+        document.getElementById('btn-refresh-cache').addEventListener('click', () => {
+          if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+            swStatusText = 'Refreshing offline cache...';
+            const el = document.getElementById('help-sw-status');
+            if (el) el.textContent = swStatusText;
+            navigator.serviceWorker.controller.postMessage({ type: 'REFRESH_PRECACHE' });
+          }
+        });
+      }
+
+      function showToast(msg, autoHideMs = 0) {
+        statusToastText.textContent = msg;
+        statusToast.style.display = 'flex';
+        if (autoHideMs > 0) {
+          setTimeout(() => {
+            if (statusToastText.textContent === msg) statusToast.style.display = 'none';
+          }, autoHideMs);
+        }
+      }
+
+      document.getElementById('status-toast-close').addEventListener('click', () => {
+        statusToast.style.display = 'none';
+        try { localStorage.setItem('mcm_install_tip_dismissed', '1'); } catch (_) {}
+      });
+
+      // Expose bridge for iframe map_view.html
+      window.__pwaBridge = {
+        onBuildingSelected(bldgId) {
+          searchInput.blur();
+          searchDropdown.style.display = 'none';
+          const bldg = getById(bldgId);
+          if (bldg) openDetailSheet(bldg);
+        },
+        onBuildingDeselected() {
+          closeDetailSheet(false);
+        },
+        onMapReady() {
+          mapReady = true;
+          syncSvgIdsFromFrame();
+        }
+      };
+
+      function syncSvgIdsFromFrame() {
+        try {
+          const doc = mapFrame.contentDocument;
+          if (!doc) return;
+          doc.querySelectorAll('svg#map-site [id]').forEach(el => {
+            if (el.id) mapElementIds.add(el.id.toUpperCase());
+          });
+        } catch (_) {}
+      }
+
+      mapFrame.addEventListener('load', syncSvgIdsFromFrame);
+      searchInput.addEventListener('input', renderSearchResults);
+      searchInput.addEventListener('focus', renderSearchResults);
+      searchClear.addEventListener('click', () => {
+        searchInput.value = '';
+        renderSearchResults();
+        searchInput.focus();
+      });
+
+      sheetScrim.addEventListener('click', () => closeDetailSheet(true));
+      document.getElementById('sheet-close-handle').addEventListener('click', () => closeDetailSheet(true));
+
+      document.getElementById('help-btn').addEventListener('click', () => {
+        renderHelpModal();
+        helpBackdrop.classList.add('open');
+      });
+      document.getElementById('help-close').addEventListener('click', () => helpBackdrop.classList.remove('open'));
+      helpBackdrop.addEventListener('click', (e) => {
+        if (e.target === helpBackdrop) helpBackdrop.classList.remove('open');
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (photoViewer.classList.contains('open')) closePhotoViewer();
+          else if (helpBackdrop.classList.contains('open')) helpBackdrop.classList.remove('open');
+          else if (detailSheet.classList.contains('open')) closeDetailSheet(true);
+        }
+      });
+
+      async function loadStationData() {
+        const [dataRes, cfgRes, metaRes] = await Promise.all([
+          fetch('./assets/json/mcm-map-data.json'),
+          fetch('./assets/json/search_config.json'),
+          fetch('./sync_metadata.json').catch(() => null)
+        ]);
+
+        const rawBuildings = await dataRes.json();
+        const cfg = await cfgRes.json();
+        aliases = cfg.aliases || {};
+        categoryBuildings = cfg.categoryBuildings || {};
+        if (metaRes && metaRes.ok) {
+          syncMeta = await metaRes.json();
+        }
+
+        buildings = rawBuildings
+          .filter(obj => obj.id && String(obj.id).trim())
+          .map(obj => {
+            const id = String(obj.id).trim();
+            const rawName = String(obj.name || '');
+            const bldg = {
+              id,
+              name: rawName,
+              displayName: rawName.trim() ? rawName : `Building ${id}`,
+              photo: obj.photo || null,
+              description: cleanDescription(obj.description),
+              construction: obj.construction || null,
+              occupancy: obj.occupancy || null,
+              aeds: Array.isArray(obj.aeds) ? obj.aeds.map(s => String(s).trim()).filter(Boolean) : [],
+              musterPoints: Array.isArray(obj.muster_points) ? obj.muster_points.map(s => String(s).trim()).filter(Boolean) : [],
+              infoSheet: obj.info_sheet || null
+            };
+            buildingsById.set(id.toUpperCase(), bldg);
+            if (id.toUpperCase().startsWith('B') && /\d/.test(id[1] || '')) {
+              buildingsById.set(id.slice(1).toUpperCase(), bldg);
+            }
+            return bldg;
+          });
+
+        renderChips();
+        syncSvgIdsFromFrame();
+      }
+
+      function registerServiceWorker() {
+        if (!('serviceWorker' in navigator)) {
+          swStatusText = 'Service Worker unavailable in this browser';
+          return;
+        }
+
+        navigator.serviceWorker.addEventListener('message', (event) => {
+          const msg = event.data || {};
+          if (msg.type === 'PRECACHE_PROGRESS') {
+            if (msg.done < msg.total) {
+              swStatusText = `Caching offline assets (${msg.done}/${msg.total})...`;
+              showToast(swStatusText);
+            } else {
+              swStatusText = `Offline Ready (${msg.done}/${msg.total} files cached)`;
+              showToast('Offline Ready! Map & photos cached.', 3500);
+            }
+            const el = document.getElementById('help-sw-status');
+            if (el) el.textContent = swStatusText;
+          } else if (msg.type === 'CACHE_STATUS') {
+            swStatusText = msg.ready
+              ? `Offline Ready (${msg.cached}/${msg.total} files cached)`
+              : `Partial cache (${msg.cached}/${msg.total} files cached)`;
+            const el = document.getElementById('help-sw-status');
+            if (el) el.textContent = swStatusText;
+          }
+        });
+
+        navigator.serviceWorker.register('./sw.js', { scope: './' }).then((reg) => {
+          if (reg.active) {
+            reg.active.postMessage({ type: 'CHECK_CACHE_STATUS' });
+          } else if (reg.installing || reg.waiting) {
+            swStatusText = 'Caching map & photos for offline use...';
+          }
+        }).catch(() => {
+          swStatusText = 'Offline caching blocked (check HTTPS)';
+        });
+
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
+          || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        const isStandalone = window.navigator.standalone === true
+          || window.matchMedia('(display-mode: standalone)').matches;
+        let dismissed = false;
+        try { dismissed = localStorage.getItem('mcm_install_tip_dismissed') === '1'; } catch (_) {}
+        if (isIOS && !isStandalone && !dismissed) {
+          setTimeout(() => {
+            if (!statusToastText.textContent.includes('Caching')) {
+              showToast('Tip: Tap Share → "Add to Home Screen" for offline use');
+            }
+          }, 4200);
+        }
+      }
+
+      loadStationData();
+      registerServiceWorker();
+    })();
+  </script>
+</body>
+</html>

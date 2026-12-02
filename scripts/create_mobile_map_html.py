@@ -358,8 +358,8 @@ html_template = """<!DOCTYPE html>
     /* Touch Controls Overlay */
     .touch-controls {
       position: absolute;
-      right: 16px;
-      bottom: 12px;
+      right: calc(16px + env(safe-area-inset-right, 0px));
+      bottom: calc(12px + env(safe-area-inset-bottom, 0px));
       display: flex;
       flex-direction: column;
       gap: 12px;
@@ -414,8 +414,8 @@ html_template = """<!DOCTYPE html>
     /* Compass Rose at bottom-left (shifted down & left) */
     .compass-overlay {
       position: absolute;
-      bottom: 6px;
-      left: 6px;
+      bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+      left: calc(6px + env(safe-area-inset-left, 0px));
       width: 124px;
       height: 124px;
       z-index: 100;
@@ -426,14 +426,14 @@ html_template = """<!DOCTYPE html>
 
     @media (orientation: landscape) {
       .touch-controls {
-        bottom: 10px;
-        right: 14px;
+        bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+        right: calc(14px + env(safe-area-inset-right, 0px));
       }
       .compass-overlay {
         width: 86px;
         height: 86px;
-        bottom: 8px;
-        left: 8px;
+        bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+        left: calc(8px + env(safe-area-inset-left, 0px));
       }
     }
 
@@ -987,6 +987,16 @@ html_template = """<!DOCTYPE html>
         }
       }
 
+      function getHostBridge() {
+        if (window.AndroidBridge) return window.AndroidBridge;
+        try {
+          if (window.parent && window.parent !== window && window.parent.__pwaBridge) {
+            return window.parent.__pwaBridge;
+          }
+        } catch (e) {}
+        return null;
+      }
+
       function selectBuilding(bldgId, notifyBridge = true) {
         document.querySelectorAll('.building-active').forEach(el => {
           el.classList.remove('building-active');
@@ -1008,11 +1018,12 @@ html_template = """<!DOCTYPE html>
           targetEl.parentElement.appendChild(targetEl);
         }
 
-        if (notifyBridge && window.AndroidBridge && window.AndroidBridge.onBuildingSelected) {
+        const bridge = getHostBridge();
+        if (notifyBridge && bridge && bridge.onBuildingSelected) {
           try {
-            window.AndroidBridge.onBuildingSelected(bldgId);
+            bridge.onBuildingSelected(bldgId);
           } catch (e) {
-            console.error("AndroidBridge error", e);
+            console.error("HostBridge error", e);
           }
         }
       }
@@ -1026,11 +1037,12 @@ html_template = """<!DOCTYPE html>
           }
         });
         userMovedSinceFocus = false;
-        if (notifyBridge && window.AndroidBridge && window.AndroidBridge.onBuildingDeselected) {
+        const bridge = getHostBridge();
+        if (notifyBridge && bridge && bridge.onBuildingDeselected) {
           try {
-            window.AndroidBridge.onBuildingDeselected();
+            bridge.onBuildingDeselected();
           } catch (e) {
-            console.error("AndroidBridge error", e);
+            console.error("HostBridge error", e);
           }
         }
       };
@@ -1259,11 +1271,12 @@ html_template = """<!DOCTYPE html>
       lastContainerH = container.clientHeight || window.innerHeight || 2400;
       setTargetVB(buildTargetVB(STATION_CENTER.x, STATION_CENTER.y, getDefaultSpanW()), false);
 
-      // Signal to Android that initial map layout, SVG parsing and viewBox are completely ready
+      // Signal to host (Android or PWA) that initial map layout, SVG parsing and viewBox are completely ready
       requestAnimationFrame(() => {
-        if (window.AndroidBridge && window.AndroidBridge.onMapReady) {
+        const bridge = getHostBridge();
+        if (bridge && bridge.onMapReady) {
           try {
-            window.AndroidBridge.onMapReady();
+            bridge.onMapReady();
           } catch (e) {
             console.error("onMapReady bridge error", e);
           }
