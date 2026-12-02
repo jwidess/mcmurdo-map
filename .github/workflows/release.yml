@@ -79,9 +79,9 @@ jobs:
             {
               echo "### APK Variants"
               echo ""
-              echo "- **Full Edition (\`McMurdoStationMap-full.apk\`)** (~29.5 MB)"
+              echo "- **Full Edition (\`McMurdoStationMap-full.apk\`)** (~20.5 MB)"
               echo "  Includes all 103 station photos, full map, building directory, and **all 82 building information sheets (PDFs)**."
-              echo "- **Slim Edition (\`McMurdoStationMap-slim.apk\`)** (~16.4 MB)"
+              echo "- **Slim Edition (\`McMurdoStationMap-slim.apk\`)** (~7.3 MB)"
               echo "  Includes all 103 station photos, full map, building directory, but **NO PDF building information sheets** to reduce download size."
               echo ""
               echo "---"

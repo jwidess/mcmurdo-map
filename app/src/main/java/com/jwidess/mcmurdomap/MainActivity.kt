@@ -849,7 +849,7 @@ fun MapAppScreen(
                                                     )
                                                 }
                                                 Text(
-                                                    text = "Select Full (~30MB) or Slim (~16MB) edition on GitHub.",
+                                                    text = "Select Full (~20.5 MB) or Slim (~7.3 MB) edition on GitHub.",
                                                     fontSize = 10.sp,
                                                     color = Color(0xFF475569),
                                                     lineHeight = 13.sp
