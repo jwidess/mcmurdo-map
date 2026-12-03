@@ -900,13 +900,13 @@
 
   <div id="ios-install-backdrop">
     <div class="ios-install-card" role="dialog" aria-modal="true" aria-labelledby="ios-install-title">
-      <div class="ios-ready-pill">
+      <div class="ios-ready-pill" style="background:#EFF6FF;color:#1D4ED8;border-color:#BFDBFE;">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
+          <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>
         </svg>
-        <span id="ios-ready-label">Offline Cache Ready</span>
+        <span id="ios-ready-label">iPhone Offline Setup</span>
       </div>
-      <h2 id="ios-install-title">Add McMurdo Map to Your iPhone</h2>
+      <h2 id="ios-install-title">Add McMurdo Map to Your Home Screen</h2>
       <ol class="ios-install-steps">
         <li>
           Tap the <strong>Share</strong> icon
@@ -917,8 +917,8 @@
           </span>
           in Safari's toolbar <span style="color:#64748B">(if opened inside another app, open in Safari first)</span>.
         </li>
-        <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
-        <li>Tap <strong>Add</strong> — the map and all 103 photos are now saved for full offline use.</li>
+        <li>Scroll down and tap <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>.</li>
+        <li>Open the new <strong>McMurdo Map</strong> Home Screen icon <strong>once while still online</strong> — all 103 photos (~5.2 MB) will be downloaded once inside the app for offline use.</li>
       </ol>
       <div class="ios-install-actions">
         <button id="ios-install-never" class="ios-btn-secondary">Don't show again</button>
@@ -1371,12 +1371,12 @@
               <span>Offline Cache:</span>
               <strong id="help-sw-status" style="color:#162E51">${escapeHtml(swStatusText)}</strong>
             </div>
-            <button id="btn-refresh-cache" class="help-btn-outline">Verify / Refresh Offline Cache</button>
+            <button id="btn-refresh-cache" class="help-btn-outline">${isIOSBrowserTab ? 'Show iPhone Home Screen Instructions' : 'Verify / Refresh Offline Cache'}</button>
           </div>
 
           <div class="help-box">
             <h3>iPhone Offline Install ("Add to Home Screen")</h3>
-            Open this page in Safari on iPhone, tap the <strong>Share</strong> button, and choose <strong>Add to Home Screen</strong>. Wait until Offline Cache reaches 100% before going offline.
+            Open this page in Safari on iPhone, tap <strong>Share &rarr; Add to Home Screen &rarr; Add</strong>, then <strong>open the new Home Screen icon once while still online</strong> until Offline Cache reaches 100% (iOS keeps Safari and Home Screen caches separate).
           </div>
 
           <div class="help-box">
@@ -1404,6 +1404,11 @@
         `;
 
         document.getElementById('btn-refresh-cache').addEventListener('click', () => {
+          if (isIOSBrowserTab) {
+            helpBackdrop.classList.remove('open');
+            iosInstallBackdrop.classList.add('open');
+            return;
+          }
           if (navigator.serviceWorker && navigator.serviceWorker.controller) {
             swStatusText = 'Refreshing offline cache...';
             const el = document.getElementById('help-sw-status');
@@ -1477,8 +1482,11 @@
       });
 
       const iosInstallBackdrop = document.getElementById('ios-install-backdrop');
-      const iosReadyLabel = document.getElementById('ios-ready-label');
-      let iosPromptShown = false;
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
+        || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const isStandalone = window.navigator.standalone === true
+        || window.matchMedia('(display-mode: standalone)').matches;
+      const isIOSBrowserTab = isIOS && !isStandalone;
 
       document.getElementById('ios-install-ok').addEventListener('click', () => {
         iosInstallBackdrop.classList.remove('open');
@@ -1491,22 +1499,13 @@
         if (e.target === iosInstallBackdrop) iosInstallBackdrop.classList.remove('open');
       });
 
-      function maybeShowIOSInstallPrompt(cachedCount, totalCount) {
-        if (iosPromptShown) return;
-        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
-          || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-        const isStandalone = window.navigator.standalone === true
-          || window.matchMedia('(display-mode: standalone)').matches;
+      function maybeShowIOSInstallPrompt() {
+        if (!isIOSBrowserTab) return;
         let dismissed = false;
         try { dismissed = localStorage.getItem('mcm_ios_install_prompt_dismissed') === '1'; } catch (_) {}
-        if (!isIOS || isStandalone || dismissed) return;
-
-        iosPromptShown = true;
-        statusToast.style.display = 'none';
-        if (iosReadyLabel && cachedCount && totalCount) {
-          iosReadyLabel.textContent = `Offline Cache Ready (${cachedCount}/${totalCount} files)`;
+        if (!dismissed) {
+          iosInstallBackdrop.classList.add('open');
         }
-        iosInstallBackdrop.classList.add('open');
       }
 
       document.addEventListener('keydown', (e) => {
@@ -1564,6 +1563,15 @@
       function registerServiceWorker() {
         if (!('serviceWorker' in navigator)) {
           swStatusText = 'Service Worker unavailable in this browser';
+          maybeShowIOSInstallPrompt();
+          return;
+        }
+
+        // On iOS, Safari tabs and Home Screen apps have isolated caches: defer the 5 MB
+        // offline download until the user opens the added Home Screen icon.
+        if (isIOSBrowserTab) {
+          swStatusText = 'Open from Home Screen to download offline cache';
+          maybeShowIOSInstallPrompt();
           return;
         }
 
@@ -1576,7 +1584,6 @@
             } else {
               swStatusText = `Offline Ready (${msg.done}/${msg.total} files cached)`;
               showToast('Offline Ready! Map & photos cached.', 3500);
-              maybeShowIOSInstallPrompt(msg.done, msg.total);
             }
             const el = document.getElementById('help-sw-status');
             if (el) el.textContent = swStatusText;
@@ -1586,20 +1593,17 @@
               : `Partial cache (${msg.cached}/${msg.total} files cached)`;
             const el = document.getElementById('help-sw-status');
             if (el) el.textContent = swStatusText;
-            if (msg.ready) {
-              maybeShowIOSInstallPrompt(msg.cached, msg.total);
-            }
           }
         });
 
-        navigator.serviceWorker.register('./sw.js', { scope: './' }).then((reg) => {
+        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {
+          swStatusText = 'Offline caching blocked (check HTTPS)';
+        });
+
+        navigator.serviceWorker.ready.then((reg) => {
           if (reg.active) {
             reg.active.postMessage({ type: 'CHECK_CACHE_STATUS' });
-          } else if (reg.installing || reg.waiting) {
-            swStatusText = 'Caching map & photos for offline use...';
           }
-        }).catch(() => {
-          swStatusText = 'Offline caching blocked (check HTTPS)';
         });
       }
 

@@ -2,7 +2,7 @@
   "name": "McMurdo Station Map (Slim)",
   "short_name": "McMurdo Map",
   "description": "Offline-capable interactive vector map and building directory for McMurdo Station, Antarctica (Slim edition without PDF attachments).",
-  "start_url": "./index.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",

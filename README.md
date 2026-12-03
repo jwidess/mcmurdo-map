@@ -28,6 +28,7 @@ This was built primarily for first time station personnel trying to navigate tow
 
 ## Installation
 
+### Android (APK)
 Download the [latest APK release from the GitHub releases page HERE](https://github.com/jwidess/mcmurdo-map/releases/latest). Two editions are available:
 - **Full** (`McMurdoStationMap-full.apk`, ~20.5 MB): Includes all station photos, full map, building directory, and all 82 building information PDFs.
 - **Slim** (`McMurdoStationMap-slim.apk`, ~7.3 MB): Includes all station photos, full map, building directory, but **NO PDF building information sheets** to reduce download size.
@@ -41,6 +42,16 @@ adb install -r McMurdoStationMap-full.apk
 # Or install Slim
 adb install -r McMurdoStationMap-slim.apk
 ```
+
+*(Android users who prefer not to sideload an APK can also install the Slim Web App below from Chrome.)*
+
+### iPhone and iOS
+iPhones cannot install Android `.apk` files, so an offline-capable **Slim Web App (PWA)** is hosted at **[https://jwidess.github.io/mcmurdo-map/](https://jwidess.github.io/mcmurdo-map/)** (~5.2 MB total, photos included, PDFs omitted):
+
+1. Open **https://jwidess.github.io/mcmurdo-map/** in **Safari** on your iPhone (if opened from another app, switch to Safari first).
+2. Tap **Share** → **Add to Home Screen** → **Add**.
+3. **Important:** Open the new **McMurdo Map** icon from your Home Screen **once while still online** and wait until it shows **`Offline Ready`** (iOS keeps Safari's cache separate from Home Screen apps).
+4. Once cached inside the Home Screen app, it works offline with no internet connection.
 
 ---
 
