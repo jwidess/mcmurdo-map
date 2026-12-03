@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.2](https://github.com/jwidess/mcmurdo-map/compare/v1.5.1...v1.5.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* **pwa:** fix iOS offline caching ([0e2c74f](https://github.com/jwidess/mcmurdo-map/commit/0e2c74facf7c2b6304ba37eb706560ee0a8488a9))
+
 ## [1.5.1](https://github.com/jwidess/mcmurdo-map/compare/v1.5.0...v1.5.1) (2026-12-02)
 
 
